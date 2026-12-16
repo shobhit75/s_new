@@ -1,0 +1,154 @@
+{
+  "info": {
+    "_postman_id": "insurecore-project12",
+    "name": "InsureCore — Project 12",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Synthetic assessment collection. Set apiBaseUrl, analyticsBaseUrl, apiBearerToken and analyticsToken. No real policies or payments."
+  },
+  "variable": [
+    {
+      "key": "apiBaseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "analyticsBaseUrl",
+      "value": "http://localhost:8001"
+    },
+    {
+      "key": "apiBearerToken",
+      "value": ""
+    },
+    {
+      "key": "analyticsToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Shared domain API",
+      "item": [
+        {
+          "name": "Get active domain and roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{apiBearerToken}}"
+              }
+            ],
+            "url": "{{apiBaseUrl}}/v1/domain"
+          }
+        },
+        {
+          "name": "List role-approved tools",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{apiBearerToken}}"
+              }
+            ],
+            "url": "{{apiBaseUrl}}/v1/tools"
+          }
+        },
+        {
+          "name": "Read policy POL-1001 through the agent",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{apiBearerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\":\"Show policy POL-1001\"}"
+            },
+            "url": "{{apiBaseUrl}}/v1/agent/runs"
+          }
+        },
+        {
+          "name": "Read claim CLM-7001 through the agent",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{apiBearerToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"question\":\"Check status of claim CLM-7001\"}"
+            },
+            "url": "{{apiBaseUrl}}/v1/agent/runs"
+          }
+        },
+        {
+          "name": "List pending approvals",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{apiBearerToken}}"
+              }
+            ],
+            "url": "{{apiBaseUrl}}/v1/approvals"
+          }
+        }
+      ]
+    },
+    {
+      "name": "InsureCore internal analytics",
+      "item": [
+        {
+          "name": "Analytics health",
+          "request": {
+            "method": "GET",
+            "url": "{{analyticsBaseUrl}}/healthz"
+          }
+        },
+        {
+          "name": "Analytics readiness",
+          "request": {
+            "method": "GET",
+            "url": "{{analyticsBaseUrl}}/readyz"
+          }
+        },
+        {
+          "name": "Analyze synthetic claims",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Analytics-Token",
+                "value": "{{analyticsToken}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"claims\": [\n    {\n      \"claim_id\": \"CLM-7001\",\n      \"status\": \"assessed\",\n      \"claimed_paise\": 300000,\n      \"recommended_settlement_paise\": 200000,\n      \"evidence_count\": 1,\n      \"submitted_at\": \"2026-10-25T09:00:00Z\",\n      \"assessed_at\": \"2026-10-26T09:00:00Z\"\n    }\n  ]\n}"
+            },
+            "url": "{{analyticsBaseUrl}}/v1/analytics/claims"
+          }
+        }
+      ]
+    }
+  ]
+}

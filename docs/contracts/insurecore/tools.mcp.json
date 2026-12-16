@@ -1,0 +1,925 @@
+{
+  "tools": [
+    {
+      "annotations": {
+        "allowedRoles": [
+          "policyholder",
+          "insurance_agent",
+          "underwriter",
+          "administrator"
+        ],
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true,
+        "requiredScope": "tools:read",
+        "requiresApproval": false,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Calculate an indicative premium in paise using a versioned Decimal rating rule. The result is not an underwriting approval.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deductible_paise": {
+            "maximum": 10000000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "product_code": {
+            "enum": [
+              "HOME",
+              "MOTOR",
+              "HEALTH",
+              "TRAVEL",
+              "CYBER"
+            ],
+            "type": "string"
+          },
+          "risk_score": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sum_insured_paise": {
+            "maximum": 100000000000,
+            "minimum": 10000,
+            "type": "integer"
+          },
+          "term_months": {
+            "maximum": 36,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_code",
+          "sum_insured_paise",
+          "deductible_paise",
+          "term_months",
+          "risk_score"
+        ],
+        "type": "object"
+      },
+      "name": "calculate_premium",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deductible_paise": {
+            "type": "integer"
+          },
+          "eligibility_signal": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "premium_paise": {
+            "type": "integer"
+          },
+          "product_code": {
+            "type": "string"
+          },
+          "rule_version": {
+            "type": "string"
+          },
+          "sum_insured_paise": {
+            "type": "integer"
+          },
+          "term_months": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_code",
+          "sum_insured_paise",
+          "deductible_paise",
+          "term_months",
+          "premium_paise",
+          "rule_version",
+          "eligibility_signal",
+          "note"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [],
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true,
+        "requiredScope": "tools:read",
+        "requiresApproval": false,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Read a policy and its effective dates, status, coverage amount, deductible and premium. Policyholders can only read their own policies.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "policy_id": {
+            "pattern": "^POL-\\d{4,8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_policy",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deductible_paise": {
+            "type": "integer"
+          },
+          "effective_date": {
+            "type": "string"
+          },
+          "expiry_date": {
+            "type": "string"
+          },
+          "policy_id": {
+            "type": "string"
+          },
+          "policyholder_id": {
+            "type": "string"
+          },
+          "premium_paise": {
+            "type": "integer"
+          },
+          "product_code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "sum_insured_paise": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_id",
+          "policyholder_id",
+          "product_code",
+          "status",
+          "sum_insured_paise",
+          "deductible_paise",
+          "premium_paise",
+          "effective_date",
+          "expiry_date"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [],
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true,
+        "requiredScope": "tools:read",
+        "requiresApproval": false,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Read claim workflow status, claimed amount, evidence count and recommended settlement. Policyholders can only read their own claims.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "pattern": "^CLM-\\d{4,8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_claim_status",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "type": "string"
+          },
+          "claimed_paise": {
+            "type": "integer"
+          },
+          "evidence_count": {
+            "type": "integer"
+          },
+          "incident_date": {
+            "type": "string"
+          },
+          "policy_id": {
+            "type": "string"
+          },
+          "recommended_settlement_paise": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "policy_id",
+          "status",
+          "claimed_paise",
+          "recommended_settlement_paise",
+          "evidence_count",
+          "incident_date"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "claims_officer",
+          "underwriter",
+          "finance_officer",
+          "administrator"
+        ],
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true,
+        "requiredScope": "tools:read",
+        "requiresApproval": false,
+        "timeoutSeconds": 3.0
+      },
+      "description": "List tenant-scoped claims for authorized claims, underwriting and finance staff. Policyholders cannot enumerate other customers' claims.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_claims",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "claims": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "claim_id": {
+                  "type": "string"
+                },
+                "claimed_paise": {
+                  "type": "integer"
+                },
+                "evidence_count": {
+                  "type": "integer"
+                },
+                "policy_id": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "claim_id",
+                "policy_id",
+                "status",
+                "claimed_paise",
+                "evidence_count"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "claims"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "policyholder",
+          "claims_officer",
+          "administrator"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Submit a claim against an eligible policy. Policy effective dates, coverage category, exclusions and policyholder ownership are enforced server-side.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "pattern": "^CLM-\\d{4,8}$",
+            "type": "string"
+          },
+          "claimed_paise": {
+            "maximum": 100000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 500,
+            "minLength": 8,
+            "type": "string"
+          },
+          "incident_date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "loss_type": {
+            "enum": [
+              "fire",
+              "burglary",
+              "storm",
+              "collision",
+              "medical",
+              "travel",
+              "cyber"
+            ],
+            "type": "string"
+          },
+          "policy_id": {
+            "pattern": "^POL-\\d{4,8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "policy_id",
+          "incident_date",
+          "claimed_paise",
+          "loss_type"
+        ],
+        "type": "object"
+      },
+      "name": "submit_claim",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "policy_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "policy_id",
+          "status",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "insurance_agent",
+          "underwriter",
+          "administrator"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Propose a policy renewal for a bounded term. Renewal is approval-gated and the effective period is calculated without a coverage gap.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "policy_id": {
+            "pattern": "^POL-\\d{4,8}$",
+            "type": "string"
+          },
+          "renewal_term_months": {
+            "maximum": 36,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_id",
+          "renewal_term_months"
+        ],
+        "type": "object"
+      },
+      "name": "renew_policy",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "expiry_date": {
+            "type": "string"
+          },
+          "policy_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "status",
+          "expiry_date",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "underwriter",
+          "administrator"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Record an approval-gated policy endorsement note. Coverage terms are not silently changed by free text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "change_note": {
+            "maxLength": 240,
+            "minLength": 8,
+            "type": "string"
+          },
+          "endorsement_id": {
+            "pattern": "^END-\\d{4,8}$",
+            "type": "string"
+          },
+          "policy_id": {
+            "pattern": "^POL-\\d{4,8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "endorsement_id",
+          "change_note"
+        ],
+        "type": "object"
+      },
+      "name": "endorse_policy",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "endorsement_id": {
+            "type": "string"
+          },
+          "policy_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "endorsement_id",
+          "status",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "insurance_agent",
+          "underwriter",
+          "administrator"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Propose policy issuance from a rule-versioned indicative quote. Risk referrals require an underwriter as approver.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "deductible_paise": {
+            "maximum": 10000000000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "effective_date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "expiry_date": {
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "type": "string"
+          },
+          "policy_id": {
+            "pattern": "^POL-\\d{4,8}$",
+            "type": "string"
+          },
+          "policyholder_id": {
+            "maxLength": 80,
+            "minLength": 3,
+            "type": "string"
+          },
+          "product_code": {
+            "enum": [
+              "HOME",
+              "MOTOR",
+              "HEALTH",
+              "TRAVEL",
+              "CYBER"
+            ],
+            "type": "string"
+          },
+          "risk_score": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sum_insured_paise": {
+            "maximum": 100000000000,
+            "minimum": 10000,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "policy_id",
+          "policyholder_id",
+          "product_code",
+          "sum_insured_paise",
+          "deductible_paise",
+          "effective_date",
+          "expiry_date"
+        ],
+        "type": "object"
+      },
+      "name": "issue_policy",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "policy_id": {
+            "type": "string"
+          },
+          "premium_paise": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_id",
+          "status",
+          "premium_paise",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "policyholder",
+          "claims_officer",
+          "administrator"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Attach evidence metadata to a claim. The current adapter stores synthetic sandbox references only; it does not upload real documents.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "pattern": "^CLM-\\d{4,8}$",
+            "type": "string"
+          },
+          "doc_type": {
+            "enum": [
+              "invoice",
+              "photo",
+              "police_report",
+              "medical_report",
+              "other"
+            ],
+            "type": "string"
+          },
+          "evidence_id": {
+            "pattern": "^EVD-\\d{4,8}$",
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[a-fA-F0-9]{64}$",
+            "type": "string"
+          },
+          "storage_ref": {
+            "maxLength": 180,
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "claim_id",
+          "doc_type",
+          "storage_ref",
+          "sha256"
+        ],
+        "type": "object"
+      },
+      "name": "attach_claim_evidence",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "evidence_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "evidence_id",
+          "claim_id",
+          "status",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "claims_officer",
+          "administrator"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Assess a complete claim and compute a bounded recommendation. This tool never approves or pays a claim.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "claim_id": {
+            "pattern": "^CLM-\\d{4,8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id"
+        ],
+        "type": "object"
+      },
+      "name": "assess_claim",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "recommended_settlement_paise": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "status",
+          "recommended_settlement_paise",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "policyholder"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Record a policyholder appeal against an assessed or rejected claim. Appeal review remains a human decision.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "appeal_id": {
+            "pattern": "^APL-\\d{4,8}$",
+            "type": "string"
+          },
+          "claim_id": {
+            "pattern": "^CLM-\\d{4,8}$",
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 400,
+            "minLength": 8,
+            "type": "string"
+          }
+        },
+        "required": [
+          "appeal_id",
+          "claim_id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "name": "appeal_claim",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "appeal_id": {
+            "type": "string"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "appeal_id",
+          "claim_id",
+          "status",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "finance_officer",
+          "administrator"
+        ],
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false,
+        "requiredScope": "tools:write",
+        "requiresApproval": true,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Propose a sandbox settlement for an assessed claim. Only finance officers or administrators can propose; a different approver must authorize it. Duplicate settlement is blocked.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 100000000000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "claim_id": {
+            "pattern": "^CLM-\\d{4,8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim_id",
+          "amount_paise"
+        ],
+        "type": "object"
+      },
+      "name": "approve_settlement",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "type": "string"
+          },
+          "amount_paise": {
+            "type": "integer"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "settlement_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "settlement_id",
+          "claim_id",
+          "amount_paise",
+          "status",
+          "action_id"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "allowedRoles": [
+          "finance_officer",
+          "claims_officer",
+          "administrator"
+        ],
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true,
+        "requiredScope": "tools:read",
+        "requiresApproval": false,
+        "timeoutSeconds": 3.0
+      },
+      "description": "Read a recorded sandbox settlement. Finance, claims and administrator roles only.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "settlement_id": {
+            "pattern": "^STL-CLM-\\d{4,8}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "settlement_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_settlement",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "type": "integer"
+          },
+          "claim_id": {
+            "type": "string"
+          },
+          "settlement_id": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "settlement_id",
+          "claim_id",
+          "amount_paise",
+          "status"
+        ],
+        "type": "object"
+      }
+    }
+  ]
+}

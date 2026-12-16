@@ -1,0 +1,453 @@
+name: insurecore
+title: InsureCore — Digital Insurance Policy, Underwriting & Claims
+description: "Synthetic insurance platform for quotes, policy lifecycle, claims evidence, assessment, appeals and settlement control."
+guidance: >
+  Use only the policy and coverage facts returned by authorized tools or cited records.
+  Premium calculations are indicative, rule-versioned estimates; they are not an underwriting decision.
+  A claim assessment is a recommendation, not a payment instruction. A finance officer must approve every settlement.
+  Never expose another policyholder's records. Never claim that sandbox settlement transfers real money.
+capstone: "A claim must not be approved or settled twice. Eligibility must be checked against policy dates, coverage, exclusions and rule versions."
+roles:
+  - name: policyholder
+    description: "Customer who requests quotes, views owned policies, submits claims and appeals."
+    scopes: ["ask", "records:read", "tools:read", "tools:write"]
+  - name: insurance_agent
+    description: "Creates indicative quotes and proposes policy issue and renewal actions."
+    scopes: ["ask", "records:read", "tools:read", "tools:write", "docs:write"]
+  - name: underwriter
+    description: "Reviews risk, policy eligibility, endorsements and underwriting referrals."
+    scopes: ["ask", "records:read", "tools:read", "tools:write", "tools:approve", "docs:write", "audit:read", "ops:read"]
+  - name: claims_officer
+    description: "Reviews claim submissions, evidence and assessments."
+    scopes: ["ask", "records:read", "tools:read", "tools:write", "docs:write"]
+  - name: finance_officer
+    description: "Controls settlement approval, reconciliation and finance audit."
+    scopes: ["ask", "records:read", "tools:read", "tools:write", "tools:approve", "audit:read", "ops:read"]
+  - name: administrator
+    description: "Platform administrator with full administrative review and audit access."
+    scopes: ["ask", "records:read", "tools:read", "tools:write", "tools:approve", "docs:write", "audit:read", "ops:read"]
+  - name: compliance_auditor
+    description: "Read-only auditor who can review accessible policy guidance and audit/operations evidence without proposing business actions."
+    scopes: ["ask", "records:read", "tools:read", "audit:read", "ops:read"]
+entities:
+  Product: {"product_code": "string", "name": "string", "base_rate_bps": "integer", "active": "boolean"}
+  Quote: {"quote_id": "string", "product_code": "string", "premium_paise": "integer", "rule_version": "string"}
+  Policy: {"policy_id": "string", "policyholder_id": "string", "status": "string", "sum_insured_paise": "integer", "effective_date": "date", "expiry_date": "date"}
+  Endorsement: {"endorsement_id": "string", "policy_id": "string", "status": "string", "change_note": "string"}
+  Claim: {"claim_id": "string", "policy_id": "string", "status": "string", "claimed_paise": "integer", "recommended_settlement_paise": "integer"}
+  Evidence: {"evidence_id": "string", "claim_id": "string", "doc_type": "string", "storage_ref": "string", "sha256": "string"}
+  Appeal: {"appeal_id": "string", "claim_id": "string", "status": "string", "reason": "string"}
+  Settlement: {"settlement_id": "string", "claim_id": "string", "amount_paise": "integer", "status": "string"}
+  Audit: {"event_id": "string", "event_type": "string", "actor": "string", "created_at": "datetime"}
+tools:
+  - name: calculate_premium
+    description: "Calculate an indicative premium in paise using a versioned Decimal rating rule. The result is not an underwriting approval."
+    kind: read
+    scope: tools:read
+    allowed_roles: ["policyholder", "insurance_agent", "underwriter", "administrator"]
+    example: "Calculate premium for HOME with sum insured 10000000 paise, deductible 100000 paise, term 12 months and risk score 20"
+    triggers: ["calculate premium", "premium quote", "premium"]
+    arg_patterns:
+      product_code: "\\b(HOME|MOTOR|HEALTH|TRAVEL|CYBER)\\b"
+      sum_insured_paise: "sum insured (\\d+)"
+      deductible_paise: "deductible (\\d+)"
+      term_months: "term (\\d+)"
+      risk_score: "risk score (\\d+)"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["product_code", "sum_insured_paise", "deductible_paise", "term_months", "risk_score"]
+      properties:
+        product_code: {type: string, enum: ["HOME", "MOTOR", "HEALTH", "TRAVEL", "CYBER"]}
+        sum_insured_paise: {type: integer, minimum: 10000, maximum: 100000000000}
+        deductible_paise: {type: integer, minimum: 0, maximum: 10000000000}
+        term_months: {type: integer, minimum: 1, maximum: 36}
+        risk_score: {type: integer, minimum: 0, maximum: 100}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["product_code", "sum_insured_paise", "deductible_paise", "term_months", "premium_paise", "rule_version", "eligibility_signal", "note"]
+      properties:
+        product_code: {type: string}
+        sum_insured_paise: {type: integer}
+        deductible_paise: {type: integer}
+        term_months: {type: integer}
+        premium_paise: {type: integer}
+        rule_version: {type: string}
+        eligibility_signal: {type: string}
+        note: {type: string}
+
+  - name: get_policy
+    description: "Read a policy and its effective dates, status, coverage amount, deductible and premium. Policyholders can only read their own policies."
+    kind: read
+    scope: tools:read
+    example: "Show policy POL-1001"
+    triggers: ["show policy", "policy details", "policy status"]
+    arg_patterns: {policy_id: "\\b(POL-\\d{4,8})\\b"}
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id"]
+      properties: {policy_id: {type: string, pattern: "^POL-\\d{4,8}$"}}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id", "policyholder_id", "product_code", "status", "sum_insured_paise", "deductible_paise", "premium_paise", "effective_date", "expiry_date"]
+      properties:
+        policy_id: {type: string}
+        policyholder_id: {type: string}
+        product_code: {type: string}
+        status: {type: string}
+        sum_insured_paise: {type: integer}
+        deductible_paise: {type: integer}
+        premium_paise: {type: integer}
+        effective_date: {type: string}
+        expiry_date: {type: string}
+
+  - name: get_claim_status
+    description: "Read claim workflow status, claimed amount, evidence count and recommended settlement. Policyholders can only read their own claims."
+    kind: read
+    scope: tools:read
+    example: "Check status of claim CLM-7001"
+    triggers: ["status of claim", "claim status", "check claim"]
+    arg_patterns: {claim_id: "\\b(CLM-\\d{4,8})\\b"}
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["claim_id"]
+      properties: {claim_id: {type: string, pattern: "^CLM-\\d{4,8}$"}}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["claim_id", "policy_id", "status", "claimed_paise", "recommended_settlement_paise", "evidence_count", "incident_date"]
+      properties:
+        claim_id: {type: string}
+        policy_id: {type: string}
+        status: {type: string}
+        claimed_paise: {type: integer}
+        recommended_settlement_paise: {type: integer}
+        evidence_count: {type: integer}
+        incident_date: {type: string}
+
+  - name: list_claims
+    description: "List tenant-scoped claims for authorized claims, underwriting and finance staff. Policyholders cannot enumerate other customers' claims."
+    kind: read
+    scope: tools:read
+    allowed_roles: ["claims_officer", "underwriter", "finance_officer", "administrator"]
+    triggers: ["list claims", "claims awaiting review"]
+    arg_patterns: {}
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: []
+      properties: {}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["claims"]
+      properties:
+        claims:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: ["claim_id", "policy_id", "status", "claimed_paise", "evidence_count"]
+            properties:
+              claim_id: {type: string}
+              policy_id: {type: string}
+              status: {type: string}
+              claimed_paise: {type: integer}
+              evidence_count: {type: integer}
+
+  - name: submit_claim
+    description: "Submit a claim against an eligible policy. Policy effective dates, coverage category, exclusions and policyholder ownership are enforced server-side."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["policyholder", "claims_officer", "administrator"]
+    example: "Submit claim CLM-9001 using policy POL-1001 incident date 2026-12-10 for 150000 paise loss type fire"
+    triggers: ["submit claim", "file claim"]
+    arg_patterns:
+      claim_id: "\\b(CLM-\\d{4,8})\\b"
+      policy_id: "\\b(POL-\\d{4,8})\\b"
+      incident_date: "incident date (\\d{4}-\\d{2}-\\d{2})"
+      claimed_paise: "for (\\d+) paise"
+      loss_type: "loss type ([A-Za-z_]+)"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["claim_id", "policy_id", "incident_date", "claimed_paise", "loss_type"]
+      properties:
+        claim_id: {type: string, pattern: "^CLM-\\d{4,8}$"}
+        policy_id: {type: string, pattern: "^POL-\\d{4,8}$"}
+        incident_date: {type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+        claimed_paise: {type: integer, minimum: 1, maximum: 100000000000}
+        loss_type: {type: string, enum: ["fire", "burglary", "storm", "collision", "medical", "travel", "cyber"]}
+        description: {type: string, minLength: 8, maxLength: 500}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["claim_id", "policy_id", "status", "action_id"]
+      properties:
+        claim_id: {type: string}
+        policy_id: {type: string}
+        status: {type: string}
+        action_id: {type: string}
+
+  - name: renew_policy
+    description: "Propose a policy renewal for a bounded term. Renewal is approval-gated and the effective period is calculated without a coverage gap."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["insurance_agent", "underwriter", "administrator"]
+    example: ""
+    triggers: ["renew policy", "policy renewal"]
+    arg_patterns:
+      policy_id: "\\b(POL-\\d{4,8})\\b"
+      renewal_term_months: "for (\\d+) months"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id", "renewal_term_months"]
+      properties:
+        policy_id: {type: string, pattern: "^POL-\\d{4,8}$"}
+        renewal_term_months: {type: integer, minimum: 1, maximum: 36}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id", "status", "expiry_date", "action_id"]
+      properties:
+        policy_id: {type: string}
+        status: {type: string}
+        expiry_date: {type: string}
+        action_id: {type: string}
+
+  - name: endorse_policy
+    description: "Record an approval-gated policy endorsement note. Coverage terms are not silently changed by free text."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["underwriter", "administrator"]
+    triggers: ["endorse policy", "policy endorsement"]
+    arg_patterns:
+      policy_id: "\\b(POL-\\d{4,8})\\b"
+      endorsement_id: "\\b(END-\\d{4,8})\\b"
+      change_note: "change note: (.+)"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id", "endorsement_id", "change_note"]
+      properties:
+        policy_id: {type: string, pattern: "^POL-\\d{4,8}$"}
+        endorsement_id: {type: string, pattern: "^END-\\d{4,8}$"}
+        change_note: {type: string, minLength: 8, maxLength: 240}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id", "endorsement_id", "status", "action_id"]
+      properties:
+        policy_id: {type: string}
+        endorsement_id: {type: string}
+        status: {type: string}
+        action_id: {type: string}
+
+  - name: issue_policy
+    description: "Propose policy issuance from a rule-versioned indicative quote. Risk referrals require an underwriter as approver."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["insurance_agent", "underwriter", "administrator"]
+    triggers: ["issue policy", "create policy"]
+    arg_patterns:
+      policy_id: "\\b(POL-\\d{4,8})\\b"
+      policyholder_id: "for policyholder ([A-Za-z0-9_-]+)"
+      product_code: "\\b(HOME|MOTOR|HEALTH|TRAVEL|CYBER)\\b"
+      sum_insured_paise: "cover (\\d+)"
+      deductible_paise: "deductible (\\d+)"
+      effective_date: "effective (\\d{4}-\\d{2}-\\d{2})"
+      expiry_date: "until (\\d{4}-\\d{2}-\\d{2})"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id", "policyholder_id", "product_code", "sum_insured_paise", "deductible_paise", "effective_date", "expiry_date"]
+      properties:
+        policy_id: {type: string, pattern: "^POL-\\d{4,8}$"}
+        policyholder_id: {type: string, minLength: 3, maxLength: 80}
+        product_code: {type: string, enum: ["HOME", "MOTOR", "HEALTH", "TRAVEL", "CYBER"]}
+        sum_insured_paise: {type: integer, minimum: 10000, maximum: 100000000000}
+        deductible_paise: {type: integer, minimum: 0, maximum: 10000000000}
+        effective_date: {type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+        expiry_date: {type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$"}
+        risk_score: {type: integer, minimum: 0, maximum: 100}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["policy_id", "status", "premium_paise", "action_id"]
+      properties:
+        policy_id: {type: string}
+        status: {type: string}
+        premium_paise: {type: integer}
+        action_id: {type: string}
+
+  - name: attach_claim_evidence
+    description: "Attach evidence metadata to a claim. The current adapter stores synthetic sandbox references only; it does not upload real documents."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["policyholder", "claims_officer", "administrator"]
+    triggers: ["attach evidence", "add claim evidence", "upload claim document"]
+    arg_patterns:
+      evidence_id: "\\b(EVD-\\d{4,8})\\b"
+      claim_id: "\\b(CLM-\\d{4,8})\\b"
+      doc_type: "document type ([A-Za-z_]+)"
+      storage_ref: "storage ref ([A-Za-z0-9:/_.-]+)"
+      sha256: "sha256 ([a-fA-F0-9]{64})"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["evidence_id", "claim_id", "doc_type", "storage_ref", "sha256"]
+      properties:
+        evidence_id: {type: string, pattern: "^EVD-\\d{4,8}$"}
+        claim_id: {type: string, pattern: "^CLM-\\d{4,8}$"}
+        doc_type: {type: string, enum: ["invoice", "photo", "police_report", "medical_report", "other"]}
+        storage_ref: {type: string, minLength: 8, maxLength: 180}
+        sha256: {type: string, pattern: "^[a-fA-F0-9]{64}$"}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["evidence_id", "claim_id", "status", "action_id"]
+      properties:
+        evidence_id: {type: string}
+        claim_id: {type: string}
+        status: {type: string}
+        action_id: {type: string}
+
+  - name: assess_claim
+    description: "Assess a complete claim and compute a bounded recommendation. This tool never approves or pays a claim."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["claims_officer", "administrator"]
+    triggers: ["assess claim", "review claim"]
+    arg_patterns: {claim_id: "\\b(CLM-\\d{4,8})\\b"}
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["claim_id"]
+      properties: {claim_id: {type: string, pattern: "^CLM-\\d{4,8}$"}}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["claim_id", "status", "recommended_settlement_paise", "action_id"]
+      properties:
+        claim_id: {type: string}
+        status: {type: string}
+        recommended_settlement_paise: {type: integer}
+        action_id: {type: string}
+
+  - name: appeal_claim
+    description: "Record a policyholder appeal against an assessed or rejected claim. Appeal review remains a human decision."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["policyholder"]
+    triggers: ["appeal claim", "claim appeal"]
+    arg_patterns:
+      appeal_id: "\\b(APL-\\d{4,8})\\b"
+      claim_id: "\\b(CLM-\\d{4,8})\\b"
+      reason: "reason: (.+)"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["appeal_id", "claim_id", "reason"]
+      properties:
+        appeal_id: {type: string, pattern: "^APL-\\d{4,8}$"}
+        claim_id: {type: string, pattern: "^CLM-\\d{4,8}$"}
+        reason: {type: string, minLength: 8, maxLength: 400}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["appeal_id", "claim_id", "status", "action_id"]
+      properties:
+        appeal_id: {type: string}
+        claim_id: {type: string}
+        status: {type: string}
+        action_id: {type: string}
+
+  - name: approve_settlement
+    description: "Propose a sandbox settlement for an assessed claim. Only finance officers or administrators can propose; a different approver must authorize it. Duplicate settlement is blocked."
+    kind: write
+    scope: tools:write
+    requires_approval: true
+    allowed_roles: ["finance_officer", "administrator"]
+    example: "Approve settlement for claim CLM-7001 amount 150000 paise"
+    triggers: ["approve settlement", "settle claim"]
+    arg_patterns:
+      claim_id: "\\b(CLM-\\d{4,8})\\b"
+      amount_paise: "amount (\\d+) paise"
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["claim_id", "amount_paise"]
+      properties:
+        claim_id: {type: string, pattern: "^CLM-\\d{4,8}$"}
+        amount_paise: {type: integer, minimum: 1, maximum: 100000000000}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["settlement_id", "claim_id", "amount_paise", "status", "action_id"]
+      properties:
+        settlement_id: {type: string}
+        claim_id: {type: string}
+        amount_paise: {type: integer}
+        status: {type: string}
+        action_id: {type: string}
+
+  - name: get_settlement
+    description: "Read a recorded sandbox settlement. Finance, claims and administrator roles only."
+    kind: read
+    scope: tools:read
+    allowed_roles: ["finance_officer", "claims_officer", "administrator"]
+    triggers: ["settlement details", "read settlement"]
+    arg_patterns: {settlement_id: "\\b(STL-CLM-\\d{4,8})\\b"}
+    input_schema:
+      type: object
+      additionalProperties: false
+      required: ["settlement_id"]
+      properties: {settlement_id: {type: string, pattern: "^STL-CLM-\\d{4,8}$"}}
+    output_schema:
+      type: object
+      additionalProperties: false
+      required: ["settlement_id", "claim_id", "amount_paise", "status"]
+      properties:
+        settlement_id: {type: string}
+        claim_id: {type: string}
+        amount_paise: {type: integer}
+        status: {type: string}
+
+synth:
+  seed: 115
+  tenants: ["acme", "globex"]
+  subjects: ["Home Secure", "Motor Plus", "Family Health"]
+  kinds:
+    - kind: coverage_limit
+      metric: coverage limit
+      unit: INR
+      range: [500000, 10000000]
+      title: "{subject} coverage terms"
+      text: "The {metric} for {subject} policies is {n} INR per claim. Claims must be notified within {m} days. Effective {date}."
+      roles: ["policyholder", "insurance_agent", "underwriter", "claims_officer", "finance_officer", "administrator", "compliance_auditor"]
+    - kind: deductible
+      metric: standard deductible
+      unit: INR
+      range: [5000, 200000]
+      title: "{subject} deductible terms"
+      text: "The {metric} for {subject} policies is {n} INR. It applies to each covered claim. Effective {date}."
+      roles: ["policyholder", "insurance_agent", "underwriter", "claims_officer", "finance_officer", "administrator", "compliance_auditor"]
+    - kind: claim_deadline
+      metric: claim notification window
+      unit: days
+      range: [3, 30]
+      title: "{subject} claim notification rule"
+      text: "The {metric} for {subject} policies is {n} days from the incident date. Effective {date}."
+      roles: ["policyholder", "insurance_agent", "underwriter", "claims_officer", "administrator", "compliance_auditor"]

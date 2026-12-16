@@ -1,0 +1,249 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "InsureCore Claims Analytics API",
+    "version": "1.0.0",
+    "description": "Internal, token-protected claims operations analytics for synthetic records. Outputs are indicators for human review only; no underwriting or payment decisions are made."
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "summary": "Health check",
+        "responses": {
+          "200": {
+            "description": "Service is alive",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "const": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Readiness",
+        "responses": {
+          "200": {
+            "description": "Readiness state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "auth_configured": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/analytics/claims": {
+      "post": {
+        "summary": "Analyze claims batch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Analytics-Token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimsBatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operational summary and human-review indicators",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClaimsAnalytics"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid internal token"
+          },
+          "422": {
+            "description": "Validation error"
+          },
+          "503": {
+            "description": "Service token is not configured"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ClaimEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "status",
+          "claimed_paise"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "pattern": "^CLM-[A-Za-z0-9-]{1,27}$"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "submitted",
+              "under_review",
+              "assessed",
+              "settled",
+              "rejected"
+            ]
+          },
+          "claimed_paise": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000000000
+          },
+          "evidence_count": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "recommended_settlement_paise": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100000000000
+          },
+          "settled_paise": {
+            "type": "integer",
+            "default": 0,
+            "minimum": 0,
+            "maximum": 100000000000
+          },
+          "submitted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "assessed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "ClaimsBatch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "claims": {
+            "type": "array",
+            "maxItems": 5000,
+            "items": {
+              "$ref": "#/components/schemas/ClaimEvent"
+            }
+          }
+        }
+      },
+      "RiskIndicator": {
+        "type": "object",
+        "required": [
+          "code",
+          "count",
+          "claim_ids"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "claim_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "ClaimsAnalytics": {
+        "type": "object",
+        "required": [
+          "claim_volume",
+          "by_status",
+          "total_claimed_paise",
+          "total_settled_paise",
+          "average_submission_to_assessment_hours",
+          "risk_indicators",
+          "decision_boundary"
+        ],
+        "properties": {
+          "claim_volume": {
+            "type": "integer"
+          },
+          "by_status": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "integer"
+            }
+          },
+          "total_claimed_paise": {
+            "type": "integer"
+          },
+          "total_settled_paise": {
+            "type": "integer"
+          },
+          "average_submission_to_assessment_hours": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "risk_indicators": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RiskIndicator"
+            }
+          },
+          "decision_boundary": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
